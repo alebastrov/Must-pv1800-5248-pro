@@ -571,6 +571,11 @@ binary_sensor:
       id: "dry_contact_2"
       name: "BMS dry contact 2"
 
+  - platform: status
+    name: "Info: Home Assistant Connection"
+    filters:
+      - delayed_on_off: 1s
+
   #
   #  - platform: modbus_controller
   #    modbus_controller_id: must_inverter_slow
@@ -671,6 +676,11 @@ binary_sensor:
     icon: "mdi:arrow-right-bold-circle-outline"
 
 sensor:
+  - platform: internal_temperature
+    name: "Info: CPU Temperature"
+    update_interval: 60s
+    filters:
+      - delta: 1.0
   - platform: template
     name: "BMS DischargeToCharge Cycle Ratio"
     id: bms_battery_ratio
@@ -1042,6 +1052,8 @@ sensor:
     unit_of_measurement: "W"
     device_class: power
     icon: mdi:flash
+    filters:
+      delta: 2
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1051,6 +1063,8 @@ sensor:
     value_type: S_WORD
     unit_of_measurement: "W"
     device_class: power
+    filters:
+      delta: 2
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1060,6 +1074,8 @@ sensor:
     value_type: S_WORD
     unit_of_measurement: "W"
     device_class: power
+    filters:
+      delta: 2
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1068,6 +1084,8 @@ sensor:
     register_type: holding
     value_type: S_WORD
     unit_of_measurement: "%"
+    filters:
+      delta: 1
 
   # --- Apparent Power ---
   - platform: modbus_controller
@@ -1078,6 +1096,8 @@ sensor:
     value_type: S_WORD
     unit_of_measurement: "VA"
     device_class: "apparent_power"
+    filters:
+      delta: 5
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1087,6 +1107,8 @@ sensor:
     value_type: S_WORD
     unit_of_measurement: "VA"
     device_class: "apparent_power"
+    filters:
+      delta: 5
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1096,6 +1118,8 @@ sensor:
     value_type: S_WORD
     unit_of_measurement: "VA"
     device_class: "apparent_power"
+    filters:
+      delta: 5
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1105,6 +1129,8 @@ sensor:
     value_type: S_WORD
     unit_of_measurement: "VAR"
     device_class: "reactive_power"
+    filters:
+      delta: 5
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1114,6 +1140,8 @@ sensor:
     value_type: S_WORD
     unit_of_measurement: "VAR"
     device_class: "reactive_power"
+    filters:
+      delta: 5
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1124,6 +1152,8 @@ sensor:
     unit_of_measurement: "VAR"
     device_class: "reactive_power"
     reuse_previous_range: false
+    filters:
+      delta: 10
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1220,7 +1250,8 @@ sensor:
     device_class: energy
     internal: true
     filters:
-      - throttle: 20s
+      - throttle: 600s
+      - delta: 0.001
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter_slow
@@ -1251,6 +1282,7 @@ sensor:
     device_class: energy
     filters:
       - throttle: 20s
+      - delta: 0.001
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter_slow
@@ -1300,6 +1332,7 @@ sensor:
     lambda: !lambda return (id(load_mwh).state * 1000.0 + id(load_kwh).state);
     filters:
       - throttle: 20s
+      - delta: 0.1
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1311,6 +1344,8 @@ sensor:
     device_class: power
     accuracy_decimals: 0
     icon: mdi:flash
+    filters:
+      - delta: 1
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter
@@ -1322,6 +1357,8 @@ sensor:
     device_class: current
     accuracy_decimals: 1
     icon: mdi:current-dc
+    filters:
+      - delta: 0.1
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter_super_slow
@@ -1334,7 +1371,8 @@ sensor:
     icon: mdi:current-dc
     reuse_previous_range: false
     filters:
-      - throttle: 200s
+      - throttle: 600s
+      - delta: 1
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter_slow
@@ -1352,6 +1390,7 @@ sensor:
     update_interval: 60s
     filters:
       - lambda: return x + 100.0;
+      - delta: 1
     unit_of_measurement: "%"
     icon: mdi:wifi
 
@@ -1399,7 +1438,7 @@ sensor:
         - if:
             condition:
               # Restart ONLY if NaN AND uptime is at least 60s
-              lambda: 'return std::isnan(x) && id(uptime_seconds).state >= 60.0;'
+              lambda: 'return std::isnan(x) && id(uptime_seconds).state >= 40.0;'
             then:
               - logger.log: "Capacity sensor returned NaN! Saving globals and restarting..."
               - script.execute: save_and_restart_esp
@@ -1413,13 +1452,15 @@ sensor:
                   else:
                     - if:
                         condition:
-                          lambda: 'return !std::isnan(x) && x <= 0.001;'
+                          lambda: 'return std::isnan(x) || x <= 0.001;'
                         then:
-                          - logger.log: "Capacity sensor is 0 Ah. Skipping precise_soc update (no restart)."
+                          - logger.log: "Capacity sensor is 0 Ah or NaN. Skipping precise_soc update (no restart)."
   - platform: homeassistant
     entity_id: sensor.bms_state_of_charge
     id: state_of_charge
     internal: true
+    filters:
+      - filter_out: nan
     on_value:
       then:
         - component.update: precise_soc
@@ -1431,7 +1472,7 @@ sensor:
     state_class: total
     unit_of_measurement: "%"
     accuracy_decimals: 2
-    update_interval: 10s # Fallback timeframe to recalculate safely
+    update_interval: 5s # Fallback timeframe to recalculate safely
     lambda: |-
       if (isnan(id(local_capacity_remaining).state) || isnan(id(total_battery_capacity).state)) {
         if (!isnan(id(state_of_charge).state)) {
@@ -1456,261 +1497,317 @@ sensor:
       device_class: voltage
       unit_of_measurement: "V"
       id: min_cell_voltage
+      filters:
+        - delta: 0.001
     max_cell_voltage:
       name: "BMS max cell voltage"
       icon: mdi:battery-charging-high
       device_class: voltage
       unit_of_measurement: "V"
       id: max_cell_voltage
+      filters:
+        - delta: 0.001
     min_voltage_cell:
       id: min_voltage_cell
       name: "BMS min voltage cell number"
       device_class: voltage
       icon: mdi:battery-charging-low
+      filters:
+        - delta: 1
+        - debounce: 15s
     max_voltage_cell:
       id: max_voltage_cell
       name: "BMS max voltage cell number"
       device_class: voltage
       icon: mdi:battery-charging-high
+      filters:
+        - delta: 1
+        - debounce: 15s
     delta_cell_voltage:
       name: "BMS delta cell voltage"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:delta
       id: delta_cell_voltage
+      filters:
+        - delta: 0.001
     average_cell_voltage:
       name: "BMS average cell voltage"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:battery-sync
+      filters:
+        - delta: 0.001
     cell_voltage_1:
       name: "BMS cell voltage 1"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_2:
       name: "BMS cell voltage 2"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_3:
       name: "BMS cell voltage 3"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_4:
       name: "BMS cell voltage 4"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_5:
       name: "BMS cell voltage 5"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_6:
       name: "BMS cell voltage 6"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_7:
       name: "BMS cell voltage 7"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_8:
       name: "BMS cell voltage 8"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_9:
       name: "BMS cell voltage 9"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_10:
       name: "BMS cell voltage 10"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_11:
       name: "BMS cell voltage 11"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_12:
       name: "BMS cell voltage 12"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_13:
       name: "BMS cell voltage 13"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_14:
       name: "BMS cell voltage 14"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_15:
       name: "BMS cell voltage 15"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_voltage_16:
       name: "BMS cell voltage 16"
       device_class: voltage
       unit_of_measurement: "V"
       icon: mdi:current-dc
       filters:
-        - throttle: 2s
+        - throttle: 5s
+        - delta: 0.001
     cell_resistance_1:
       name: "BMS cell resistance 1"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_2:
       name: "BMS cell resistance 2"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_3:
       name: "BMS cell resistance 3"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_4:
       name: "BMS cell resistance 4"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_5:
       name: "BMS cell resistance 5"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_6:
       name: "BMS cell resistance 6"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_7:
       name: "BMS cell resistance 7"
       icon: mdi:resistor
       filters:
         - throttle: 60s
+        - delta: 0.002
     cell_resistance_8:
       name: "BMS cell resistance 8"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_9:
       name: "BMS cell resistance 9"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_10:
       name: "BMS cell resistance 10"
       icon: mdi:resistor
       filters:
         - throttle: 60s
+        - delta: 0.002
     cell_resistance_11:
       name: "BMS cell resistance 11"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_12:
       name: "BMS cell resistance 12"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_13:
       name: "BMS cell resistance 13"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_14:
       name: "BMS cell resistance 14"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_15:
       name: "BMS cell resistance 15"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     cell_resistance_16:
       name: "BMS cell resistance 16"
       icon: mdi:resistor
       filters:
-        - throttle: 60s
+        - throttle: 600s
+        - delta: 0.002
     total_voltage:
       name: "BMS battery voltage"
       device_class: voltage
       unit_of_measurement: "V"
       id: bms_battery_voltage
       icon: mdi:current-dc
+      filters:
+        - delta: 0.01
     current:
       name: "BMS battery current"
       unit_of_measurement: "A"
       id: bms_battery_current
       device_class: current
       icon: mdi:current-dc
+      filters:
+        - delta: 0.1
     heating_current:
       name: "BMS heating current"
       device_class: current
       unit_of_measurement: "A"
       icon: mdi:current-dc
       filters:
-        - throttle: 30s
+        - throttle: 120s
     power:
       name: "BMS battery power"
       unit_of_measurement: "W"
       device_class: power
       icon: mdi:flash
+      filters:
+        - delta: 1
     charging_power:
       name: "BMS battery charging power"
       unit_of_measurement: "W"
       id: charging_power_sensor
       device_class: power
       icon: mdi:battery-arrow-up
+      filters:
+        - delta: 1
     discharging_power:
       name: "BMS battery discharging power"
       unit_of_measurement: "W"
       device_class: power
       id: discharging_power_sensor
       icon: mdi:battery-arrow-down
+      filters:
+        - delta: 1
     temperature_sensor_1:
       name: "BMS battery temperature sensor 1"
       id: bms_battery_temperature1
@@ -1718,7 +1815,8 @@ sensor:
       unit_of_measurement: "°C"
       icon: mdi:temperature-celsius
       filters:
-        - throttle: 30s
+        - throttle: 120s
+        - delta: 0.5
     temperature_sensor_2:
       name: "BMS battery temperature sensor 2"
       id: bms_battery_temperature2
@@ -1726,7 +1824,8 @@ sensor:
       unit_of_measurement: "°C"
       icon: mdi:temperature-celsius
       filters:
-        - throttle: 30s
+        - throttle: 120s
+        - delta: 0.5
     temperature_sensor_3:
       name: "BMS battery temperature sensor 3"
       id: bms_battery_temperature3
@@ -1734,7 +1833,8 @@ sensor:
       unit_of_measurement: "°C"
       icon: mdi:temperature-celsius
       filters:
-        - throttle: 30s
+        - throttle: 120s
+        - delta: 0.5
     temperature_sensor_4:
       name: "BMS battery temperature sensor 4"
       id: bms_battery_temperature4
@@ -1742,7 +1842,8 @@ sensor:
       unit_of_measurement: "°C"
       icon: mdi:temperature-celsius
       filters:
-        - throttle: 30s
+        - throttle: 120s
+        - delta: 0.5
     temperature_sensor_5:
       name: "BMS battery temperature sensor 5"
       id: bms_battery_temperature5
@@ -1750,7 +1851,8 @@ sensor:
       unit_of_measurement: "°C"
       icon: mdi:temperature-celsius
       filters:
-        - throttle: 30s
+        - throttle: 120s
+        - delta: 0.5
     mosfet_temperature:
       name: "BMS MOSFET temperature"
       id: bms_mosfet_temperature
@@ -1758,7 +1860,8 @@ sensor:
       unit_of_measurement: "°C"
       icon: mdi:temperature-celsius
       filters:
-        - throttle: 10s
+        - throttle: 30s
+        - delta: 0.5
     balancer_status_bitmask:
       name: "BMS balancer status bitmask"
       id: bms_balancer_status_bitmask
@@ -1767,29 +1870,40 @@ sensor:
       name: "BMS state of charge"
       unit_of_measurement: "%"
       icon: mdi:state-machine
+      filters:
+        - throttle: 10s
+        - delta: 1
     state_of_health:
       name: "BMS state of health"
       id: bms_battery_soh
       unit_of_measurement: "%"
       icon: mdi:state-machine
       filters:
-        - throttle: 30s
+        - throttle: 600s
+        - delta: 0.1
     capacity_remaining:
       id: local_capacity_remaining
       name: "BMS capacity remaining"
       unit_of_measurement: "Ah"
       icon: mdi:battery-unknown
       device_class: energy
+      filters:
+        - throttle: 10s
+        - delta: 0.1
     charging_cycles:
       name: "BMS charging cycles"
       icon: mdi:recycle-variant
       filters:
         - throttle: 600s
+        - delta: 1
     total_charging_cycle_capacity:
       name: "BMS total charging cycle capacity"
       device_class: energy
       unit_of_measurement: "Ah"
       icon: mdi:battery-unknown
+      filters:
+        - throttle: 10s
+        - delta: 0.1
     total_runtime:
       name: "BMS total runtime"
       unit_of_measurement: "s"
@@ -1801,12 +1915,14 @@ sensor:
       name: "BMS power on count"
       icon: mdi:power
       filters:
-        - throttle: 60s
+        - throttle: 600s
     balancing_current:
       name: "BMS balancing current"
       unit_of_measurement: "A"
       device_class: current
       icon: mdi:current-dc
+      filters:
+        - delta: 0.1
     emergency_time_countdown:
       name: "BMS emergency time countdown"
       device_class: duration
@@ -1817,6 +1933,8 @@ sensor:
       unit_of_measurement: "s"
       device_class: duration
       icon: mdi:watch-variant
+      filters:
+        - delta: 5
     charge_status_id:
       name: "BMS charge status id"
     charge_status_time_elapsed:
@@ -1829,8 +1947,11 @@ sensor:
       icon: mdi:math-log
       filters:
         - throttle: 60s
+        - delta: 1
     battery_type_id:
       name: "BMS battery type id"
+      filters:
+        - throttle: 600s
 
   # ==================== DAILY METERS ====================
   - platform: total_daily_energy
@@ -1844,6 +1965,7 @@ sensor:
     filters:
       - throttle: 60s
       - multiply: 0.001
+      - delta: 0.001
 
   - platform: total_daily_energy
     name: "BMS Daily Charge Meter"
@@ -1856,6 +1978,7 @@ sensor:
     filters:
       - throttle: 60s
       - multiply: 0.001
+      - delta: 0.001
 
     # ==================== MONTHLY METERS ====================
   - platform: total_daily_energy
@@ -1869,6 +1992,7 @@ sensor:
     filters:
       - throttle: 60s
       - multiply: 0.001
+      - delta: 0.001
 
   - platform: total_daily_energy
     name: "BMS Monthly Charge Meter"
@@ -1881,6 +2005,7 @@ sensor:
     filters:
       - throttle: 60s
       - multiply: 0.001
+      - delta: 0.001
 
   # ==================== YEARLY METERS ====================
   - platform: total_daily_energy
@@ -1894,6 +2019,7 @@ sensor:
     filters:
       - throttle: 60s
       - multiply: 0.001
+      - delta: 0.001
 
   - platform: total_daily_energy
     name: "BMS Yearly Charge Meter"
@@ -1906,6 +2032,7 @@ sensor:
     filters:
       - throttle: 60s
       - multiply: 0.001
+      - delta: 0.001
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter_super_slow
@@ -1913,6 +2040,8 @@ sensor:
     register_type: holding
     id: inverter_hardware_version_raw
     internal: true
+    filters:
+      - throttle: 600s
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter_super_slow
@@ -1920,6 +2049,8 @@ sensor:
     register_type: holding
     id: inverter_software_version_raw
     internal: true
+    filters:
+      - throttle: 600s
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter_super_slow
@@ -1927,6 +2058,8 @@ sensor:
     register_type: holding
     id: inverter_protocol_version_raw
     internal: true
+    filters:
+      - throttle: 600s
 
   - platform: debug
     min_free:
@@ -1935,6 +2068,8 @@ sensor:
       device_class: data_size
       state_class: measurement
       unit_of_measurement: "B"
+      filters:
+        - delta: 10
     # 1. Total available heap space in bytes
     free:
       name: "Info: Memory free"
@@ -1942,12 +2077,16 @@ sensor:
       state_class: measurement
       unit_of_measurement: "B"
       icon: mdi:airbag
+      filters:
+        - delta: 10
 
     # 2. Heap fragmentation percentage (Supported natively on ESP8266)
     fragmentation:
       name: "Info: Memory Heap Fragmentation"
       unit_of_measurement: "%"
       icon: mdi:airbag
+      filters:
+        - delta: 1
 
     # 3. The single largest chunk of memory available
     block:
@@ -1956,6 +2095,8 @@ sensor:
       state_class: measurement
       unit_of_measurement: "B"
       icon: mdi:airbag
+      filters:
+        - delta: 10
 
     loop_time:
       name: "Info: Loop Time"
@@ -1968,16 +2109,32 @@ sensor:
       state_class: measurement
       unit_of_measurement: "Hz"
       icon: mdi:airbag
+      filters:
+        - delta: 1
 
   - platform: uptime
     name: "Info: System Uptime"
     id: uptime_seconds
-    update_interval: 60s
+    update_interval: 10s
+    filters:
+        - delta: 5
 
 text_sensor:
   - platform: debug
     device:
       name: "Info: System Device"
+      filters:
+          - lambda: |-
+              if (x.empty()) return x;
+              std::string out = "Info: ";
+              for (char c : x) {
+                if (c == '|') {
+                  out += "\nInfo: ";
+                } else {
+                  out += c;
+                }
+              }
+              return out;
 
   - platform: uptime
     name: "Info: System Uptime Formatted"
@@ -2695,7 +2852,7 @@ number:
     value_type: U_WORD
     min_value: 5
     max_value: 900
-    step: 1
+    step: 5
 
   - platform: modbus_controller
     modbus_controller_id: must_inverter_super_slow
@@ -2733,7 +2890,7 @@ number:
     icon: mdi:battery-arrow-up
     address: 20119
     value_type: U_WORD
-    min_value: 48.0
+    min_value: 54.0
     max_value: 58.0
     step: 0.1
     multiply: 10
@@ -2749,7 +2906,7 @@ number:
     value_type: U_WORD
     multiply: 10
     min_value: 44.0
-    max_value: 48.0
+    max_value: 48.4
     step: 0.1
 
   - platform: modbus_controller
@@ -2763,7 +2920,7 @@ number:
     value_type: U_WORD
     multiply: 10
     min_value: 55.0
-    max_value: 60.0
+    max_value: 58.0
     step: 0.1
 
   - platform: modbus_controller
@@ -2777,9 +2934,9 @@ number:
     address: 20132
     value_type: U_WORD
     multiply: 10
-    min_value: 1
+    min_value: 2
     max_value: 120
-    step: 1
+    step: 2
 
   # duplicate
   #  - platform: modbus_controller
@@ -2824,22 +2981,22 @@ number:
       name: "BMS cell voltage overvoltage recovery"
       unit_of_measurement: "V"
       device_class: voltage
-      min_value: 3.36
-      max_value: 3.48
+      min_value: 3.30
+      max_value: 3.45
       step: 0.005
     cell_voltage_undervoltage_protection:
       name: "BMS cell voltage undervoltage protection"
       unit_of_measurement: "V"
       device_class: voltage
       min_value: 2.52
-      max_value: 2.9
+      max_value: 2.99
       step: 0.005
     cell_voltage_undervoltage_recovery:
       name: "BMS cell voltage undervoltage recovery"
       unit_of_measurement: "V"
       device_class: voltage
       min_value: 2.96
-      max_value: 3.1
+      max_value: 3.15
       step: 0.005
     balancing_start_voltage:
       name: "BMS balancing start voltage"
@@ -2882,16 +3039,16 @@ number:
       name: "BMS max discharge current"
       unit_of_measurement: "A"
       device_class: current
-      min_value: 1
+      min_value: 5
       max_value: 150
-      step: 1
+      step: 5
     smart_sleep_voltage:
       name: "BMS smart sleep voltage"
       unit_of_measurement: "V"
       device_class: voltage
-      min_value: 3.35
-      max_value: 3.4
-      step: 0.001
+      min_value: 3.30
+      max_value: 3.45
+      step: 0.005
     smart_sleep_delay:
       name: "BMS smart sleep delay"
       device_class: duration
